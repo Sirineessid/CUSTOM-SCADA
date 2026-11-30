@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, ChangeDetectorRef, AfterContent
 import { MatSidenav } from '@angular/material/sidenav';
 import { Location } from '@angular/common';
 
-import { LayoutSettings, NaviItem, NavigationSettings, LinkType, NaviItemType } from '../_models/hmi';
+import { LayoutSettings, NaviItem, NavigationSettings, LinkType } from '../_models/hmi';
 import { Router } from '@angular/router';
 import { ProjectService } from '../_services/project.service';
 import { LanguageService } from '../_services/language.service';
@@ -27,7 +27,6 @@ export class SidenavComponent implements AfterContentChecked {
     showSidenav = false;
     layoutNavigation = new NavigationSettings();
     expandedItems: Set<string> = new Set();
-    private expandableNavItems = [Utils.getEnumKey(NaviItemType, NaviItemType.text), Utils.getEnumKey(NaviItemType, NaviItemType.inline)];
 
     constructor(private location: Location,
                 private router: Router,
@@ -55,6 +54,17 @@ export class SidenavComponent implements AfterContentChecked {
         }
     }
 
+    /** custom-SCADA: a page with sub-pages opens its sub-menu and also its own page */
+    onItemClick(item: NaviItem) {
+        if (this.isExpandable(item)) {
+            this.toggleSubMenu(item);
+            if (!item.view) {
+                return;
+            }
+        }
+        this.onGoTo(item);
+    }
+
     toggleSubMenu(item: NaviItem) {
         if (item.id && item.children?.length) {
             if (this.expandedItems.has(item.id)) {
@@ -70,8 +80,9 @@ export class SidenavComponent implements AfterContentChecked {
         return item.id ? this.expandedItems.has(item.id) : false;
     }
 
+    /** custom-SCADA: sub-pages shown as tabs above the page (not in the menu) */
     isExpandable(item: NaviItem): boolean {
-        return this.expandableNavItems.includes(this.layout.navigation.type) && item.children?.length > 0;
+        return item.children?.length > 0 && item.subMode !== 'tabs';
     }
 
     public setLayout(layout: LayoutSettings) {

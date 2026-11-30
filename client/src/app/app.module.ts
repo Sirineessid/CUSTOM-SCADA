@@ -204,6 +204,7 @@ import { ViewPropertyComponent } from './editor/view-property/view-property.comp
 import { ResizeDirective } from './_directives/resize.directive';
 import { EditorViewsListComponent } from './editor/editor-views-list/editor-views-list.component';
 import { EditorSitesListComponent } from './editor/editor-sites-list/editor-sites-list.component';
+import { EditorTagsPanelComponent } from './editor/editor-tags-panel/editor-tags-panel.component';
 import { SiteCurvesDialogComponent } from './editor/editor-sites-list/site-curves-dialog/site-curves-dialog.component';
 import { SiteHistoryDialogComponent } from './editor/editor-sites-list/site-history-dialog/site-history-dialog.component';
 import { SitePreviewDialogComponent } from './editor/editor-sites-list/site-preview-dialog/site-preview-dialog.component';
@@ -441,6 +442,7 @@ export const myCustomTooltipDefaults: MatTooltipDefaultOptions = {
         ResizeDirective,
         EditorViewsListComponent,
         EditorSitesListComponent,
+        EditorTagsPanelComponent,
         SiteCurvesDialogComponent,
         SiteHistoryDialogComponent,
         SitePreviewDialogComponent,

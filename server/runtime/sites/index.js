@@ -27,7 +27,8 @@ const SITE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 const SITE_URL = /^\/site\/([^/?#]+)(\/.*)?$/;
 const SITE_FILE = 'site.json';
 /** files of a site written by its instance (files.js): /site/<name>/fichiers/accueil.html, site-api.js */
-const FILE_URL = /^\/fichiers\/([a-z0-9-]+\.(?:html|js))(\?.*)?$/;
+// files of the folder of a site: page.html, pages/<page>/<file>.html (only the files listed by the site in pages.json are sent)
+const FILE_URL = /^\/fichiers\/((?:pages\/[a-z0-9-]+\/)?[a-z0-9-]+\.(?:html|js))(\?.*)?$/;
 const PAGES_FILE = 'pages.json';
 const SITES_API = /^\/api\/sites(?:\/([^/?#]+)(?:\/(stop|start|rename|export))?)?\/?(?:\?.*)?$/;
 /** folder of the deleted sites (its name is not a valid site name, so it is not loaded) */
@@ -176,7 +177,7 @@ function apiSites(req, res, name, action) {
         } else if (req.method === 'POST' && req.query && req.query.import !== undefined) {
             importSite(req, String(req.query.import)).then(site => res.json(siteInfo(site))).catch(fail);
         } else if (req.method === 'POST') {
-            readBody(req).then(body => createSite(body && body.name)).then(site => {
+            readBody(req).then(body => createSite(body && body.name, body && body.modele)).then(site => {
                 res.json(siteInfo(site));
             }).catch(err => {
                 res.status(err.status || 500).json({ error: err.code || 'sites_error', message: err.message || err.toString() });
@@ -246,7 +247,7 @@ function getPages(site) {
     });
 }
 
-async function createSite(name) {
+async function createSite(name, modele) {
     name = validateNewName(name);
     const dir = path.join(sitesDir, name);
     fs.mkdirSync(dir, { recursive: true });
@@ -255,7 +256,7 @@ async function createSite(name) {
     sites[name] = site;
     start(site);
     await waitRunning(site);
-    await requestSite(site, 'POST', '/api/project', siteTemplate.create(name, settings.appDir));
+    await requestSite(site, 'POST', '/api/project', siteTemplate.create(name, settings.appDir, modele));
     logger.info(`sites: '${name}' created on port ${site.port}`);
     return site;
 }

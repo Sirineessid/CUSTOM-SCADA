@@ -41,6 +41,9 @@
             transform: translate(-50%, -50%);
             width: 185px;
             border-radius: 2px;
+            // custom-SCADA: shown only when the mouse is over the card (or while its zoom is typed)
+            opacity: 0;
+            transition: opacity 0.15s;
 
             .my-form-field {
                 height: 46px;
@@ -53,6 +56,10 @@
             .my-button {
                 vertical-align: sub;
             }
+        }
+
+        gridster-item:hover .card-tool, .card-tool:focus-within {
+            opacity: 1;
         }
     }
 }

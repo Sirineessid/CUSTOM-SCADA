@@ -3,7 +3,9 @@ import { Subscription } from 'rxjs';
 
 import { ProjectService } from '../_services/project.service';
 import { AppService } from '../_services/app.service';
-import { Hmi, View } from '../_models/hmi';
+import { Hmi, View, ViewType } from '../_models/hmi';
+import { GridOptions } from '../cards-view/cards-view.component';
+import { GridsterConfig } from 'angular-gridster2';
 import { GaugesManager } from '../gauges/gauges.component';
 import { TesterService } from '../tester/tester.service';
 import { TesterComponent } from '../tester/tester.component';
@@ -27,6 +29,9 @@ export class LabComponent implements OnInit, OnDestroy {
     componentRef: any;
     labView: View = null;
 	backgroudColor = 'unset';
+    /** custom-SCADA: the pages "cards" (combined views) are shown like in the mode exploitation */
+    cardViewType = ViewType.cards;
+    gridOptions = <GridsterConfig>new GridOptions();
 
 	private subscriptionLoad: Subscription;
 
@@ -35,6 +40,8 @@ export class LabComponent implements OnInit, OnDestroy {
         public gaugesManager: GaugesManager,
         private changeDetector: ChangeDetectorRef,
         private testerService: TesterService) {
+        this.gridOptions.draggable = { enabled: false };
+        this.gridOptions.resizable = { enabled: false };
     }
 
     ngOnInit() {

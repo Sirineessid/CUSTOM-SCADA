@@ -505,10 +505,18 @@ export class ProjectService {
                 break;
             }
         }
-        // custom-SCADA: the menu entries of the deleted page are removed too
+        // custom-SCADA: the home page deleted: the first page becomes the home page
+        const layout = this.projectData.hmi.layout;
+        if (layout?.start === view.id) {
+            layout.start = this.projectData.hmi.views[0]?.id || '';
+            this.saveLayout();
+        }
+        // custom-SCADA: the menu entries of the deleted page are removed too, its sub-pages stay in the menu at its place
         const navigation = this.projectData.hmi.layout?.navigation;
-        if (navigation?.items?.some(item => item.view === view.id)) {
-            navigation.items = navigation.items.filter(item => item.view !== view.id);
+        if (navigation?.items?.some(item => item.view === view.id || item.children?.some(c => c.view === view.id))) {
+            navigation.items = navigation.items.reduce((list, item) => item.view === view.id
+                ? list.concat(item.children || [])
+                : list.concat(Object.assign(item, item.children ? { children: item.children.filter(c => c.view !== view.id) } : {})), []);
             this.saveLayout();
         }
         this.storage.setServerProjectData(ProjectDataCmdType.DelView, view, this.projectData).subscribe(result => {

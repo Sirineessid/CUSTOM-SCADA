@@ -60,7 +60,10 @@ export class DeviceComponent implements OnInit, OnDestroy {
         this.subscriptionLoad = this.projectService.onLoadHmi.subscribe(res => {
             this.deviceMap.loadCurrentProject();
             this.deviceList.mapTags();
+            this.openAskedTag();
         });
+        // custom-SCADA: tag asked by the panel "Tags of the site" of the editor (?device=<id>&tag=<id>), project already loaded
+        setTimeout(() => this.openAskedTag());
         this.subscriptionDeviceChange = this.hmiService.onDeviceChanged.subscribe(event => {
             this.deviceMap.setDeviceStatus(event);
         });
@@ -230,7 +233,27 @@ export class DeviceComponent implements OnInit, OnDestroy {
         }
     }
 
+    /** custom-SCADA: list of the tags of the device and edition of the tag asked in the address (once) */
+    private openAskedTag() {
+        const params = this.router.parseUrl(this.router.url).queryParams;
+        const device = params.device ? (this.projectService.getDevices() || {})[params.device] : null;
+        const tag = device?.tags?.[params.tag];
+        if (!device || this.askedTagOpened) {
+            return;
+        }
+        this.askedTagOpened = true;
+        this.gotoList(device);
+        if (tag) {
+            setTimeout(() => this.deviceList.onEditRow(tag));
+        }
+    }
+    private askedTagOpened = false;
+
     private openPluginsNoticeIfNeeded() {
+        // custom-SCADA: not above the tag opened from the editor
+        if (this.router.parseUrl(this.router.url).queryParams.tag) {
+            return;
+        }
         if (this.readonly || this.sectionMessageHandled || this.sectionMessageOpened ||
             this.settingsService.getSettings()?.editorSectionMessages?.hideDevicePluginsNotice) {
             this.sectionMessageHandled = true;

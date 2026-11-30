@@ -14,8 +14,8 @@
 (function () {
     'use strict';
 
-    // /site/<name>/fichiers/courbes.html -> site <name>, API /api/v1/sites/<name>
-    var sitePath = location.pathname.replace(/\/fichiers\/[^/]*$/, '');
+    // /site/<name>/fichiers/courbes.html or /site/<name>/fichiers/pages/courbes/index.html -> site <name>, API /api/v1/sites/<name>
+    var sitePath = location.pathname.replace(/\/fichiers\/.*$/, '');
     var siteId = decodeURIComponent(sitePath.replace(/^.*\/site\//, ''));
     var base = '/api/v1/sites/' + encodeURIComponent(siteId);
     // old API of the site (choice of the curves of the editor)

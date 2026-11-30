@@ -1,0 +1,50 @@
+<div class="tags-panel">
+    <input class="tags-search" [(ngModel)]="search" placeholder="{{'editor.tags-search' | translate}}">
+    <div class="tags-filters">
+        <select [(ngModel)]="device" title="{{'editor.tags-device' | translate}}">
+            <option value="">{{'editor.tags-all-devices' | translate}}</option>
+            <option *ngFor="let d of devices" [value]="d.id">{{d.name}}</option>
+        </select>
+        <select [(ngModel)]="category" title="{{'editor.tags-category' | translate}}">
+            <option value="">{{'editor.tags-all-categories' | translate}}</option>
+            <option *ngFor="let c of categories" [value]="c">{{c}}</option>
+        </select>
+    </div>
+    <ng-container *ngIf="tags as list">
+        <div class="tags-actions">
+            <label><input type="checkbox" [checked]="list.length && selected.size >= list.length" (change)="selectAll(list)"> {{list.length}} tag(s)</label>
+            <span class="tags-grow"></span>
+            <mat-icon class="tags-btn" [class.tags-disabled]="!selected.size" (click)="showSelectedUsages()"
+                      matTooltip="{{'editor.tags-usages-selected' | translate: { count: selected.size } }}">manage_search</mat-icon>
+            <mat-icon class="tags-btn" [class.tags-disabled]="!selected.size" (click)="copySelected()"
+                      matTooltip="{{'editor.tags-copy' | translate}}">content_copy</mat-icon>
+            <mat-icon class="tags-btn" (click)="onEditTag()" matTooltip="{{'editor.tags-edit' | translate}}">settings_input_component</mat-icon>
+        </div>
+        <div class="tags-list">
+            <div *ngFor="let tag of list; trackBy: trackTag" class="tags-row" [class.tags-row-selected]="selected.has(tag.id)">
+                <input type="checkbox" [checked]="selected.has(tag.id)" (change)="toggle(tag)">
+                <span class="tags-name" (click)="showUsages([tag.id])" matTooltip="{{tag.device}} · {{tag.address}} · {{tag.type}}">{{tag.name}}</span>
+                <span class="tags-device">{{tag.device}}</span>
+                <mat-icon class="tags-btn tags-edit" (click)="onEditTag(tag)" matTooltip="{{'editor.tags-edit-one' | translate}}">edit</mat-icon>
+            </div>
+            <div *ngIf="!list.length" class="tags-empty">{{'editor.tags-none' | translate}}</div>
+        </div>
+    </ng-container>
+    <div *ngIf="loading" class="tags-empty">...</div>
+    <div *ngIf="error" class="tags-empty tags-error">{{error | translate}}</div>
+    <div *ngIf="usages && !loading" class="tags-usages">
+        <div class="tags-usages-head">
+            <b>{{'editor.tags-usages' | translate}}</b>
+            <mat-icon class="tags-btn" (click)="usages = null">close</mat-icon>
+        </div>
+        <div *ngFor="let t of usageList" class="tags-usage-tag">
+            <div class="tags-usage-title">{{t.name}} <small>({{t.device}})</small> : {{'editor.tags-usages-count' | translate: { count: t.count } }}</div>
+            <div *ngFor="let u of t.usages" class="tags-usage" [class.pointer]="u.viewId" (click)="onOpenUsage(u)">
+                <span class="tags-usage-type">{{('editor.tags-usage-' + u.type) | translate}}</span>
+                <ng-container *ngIf="u.type === 'page'">{{u.page}} · {{u.object}}</ng-container>
+                <ng-container *ngIf="u.type !== 'page'">{{u.name}}<span *ngIf="u.set"> ({{u.set}})</span></ng-container>
+            </div>
+            <div *ngIf="!t.count" class="tags-empty">{{'editor.tags-unused' | translate}}</div>
+        </div>
+    </div>
+</div>

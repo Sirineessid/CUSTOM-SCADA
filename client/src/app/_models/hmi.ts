@@ -119,6 +119,8 @@ export class NaviItem {
     permission: number;
     permissionRoles: PermissionRoles;
 	children?: NaviItem[];
+    /** custom-SCADA: navigation between the sub-pages in the mode exploitation: sub-menu (default) or tabs above the page */
+    subMode?: 'menu' | 'tabs';
 }
 
 export class HeaderSettings {

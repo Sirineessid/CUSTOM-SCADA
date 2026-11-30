@@ -144,6 +144,11 @@
 			 [style.top.px]="showNavigation ? (layoutHeader.height || defaultHeaderHeight) : 0"
 			 #container
 			 (click)="checkToCloseSideNav()">
+			<!-- custom-SCADA: tabs of the page and its sub-pages (navigation of the sub-pages in tabs) -->
+			<div *ngIf="!showHomeLink && homeView && subTabs.length" class="home-subtabs">
+				<button *ngFor="let tab of subTabs" type="button" class="home-subtab" [class.home-subtab-active]="tab.view === homeView.id"
+						(click)="onGoToPage(tab.view)">{{tab.text}}</button>
+			</div>
 			<ng-container *ngIf="!showHomeLink && homeView">
 				<ng-container [ngSwitch]="homeView.type">
 					<ng-container *ngSwitchCase="cardViewType">

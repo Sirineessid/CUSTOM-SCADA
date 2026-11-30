@@ -1,5 +1,7 @@
 <div [style.background-color]="backgroudColor" style="height: 100%">
-    <app-fuxa-view *ngIf="labView" class="lab-body" id="lab" [view]="currentView" [hmi]="hmi" [gaugesManager]="gaugesManager"></app-fuxa-view>
+    <app-fuxa-view *ngIf="labView && currentView?.type !== cardViewType" class="lab-body" id="lab" [view]="currentView" [hmi]="hmi" [gaugesManager]="gaugesManager"></app-fuxa-view>
+    <app-cards-view *ngIf="labView && currentView?.type === cardViewType" [edit]="false" [options]="gridOptions"
+                    [view]="currentView" [hmi]="hmi" [gaugesManager]="gaugesManager"></app-cards-view>
     <div *ngIf="!labView">
         Loading...
     </div>

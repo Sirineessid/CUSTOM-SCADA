@@ -1,9 +1,12 @@
 /**
  * custom-SCADA: HTML files of a site (runs in the FUXA instance of the site)
  *
- * After each save of the project, the folder of the site gets one HTML file per page
- * (accueil.html, courbes.html, historiques.html, ... with the synoptic and its objects)
- * and configuration.html (page Configuration + all the properties configured in the editor).
+ * After each save of the project, the folder of the site gets one HTML file per page, organised like the menu:
+ *   pages/<page>/index.html (page of the first level), pages/<page>/<sub-page>.html (its sub-pages)
+ * with the synoptic and its objects, configuration.html (page Configuration + all the properties configured in the editor),
+ * configuration/site.json, pages.json, tags.json, navigation.json (tree of the pages, library of the tags, menu), assets/.
+ * The old addresses (accueil.html, alarmes.html...) stay valid: small files that open the new address.
+ * A file is written only when its content changed (the other pages are not written again).
  * The list of the written files is kept in pages.json, to remove the files of the deleted pages.
  */
 
@@ -111,8 +114,9 @@ async function writeFiles() {
     const files = [];
     const used = new Set(['configuration.html']);
     const pageViews = views.filter(view => view.id !== CONFIGURATION_VIEW);
+    const paths = pagePaths(project, pageViews);
     pageViews.forEach(view => {
-        files.push({ file: fileName(view.name, used), page: view.name, viewId: view.id });
+        files.push({ file: paths[view.id], page: view.name, viewId: view.id, legacy: fileName(view.name, used) });
     });
     const configurationView = views.find(view => view.id === CONFIGURATION_VIEW);
     const pageFiles = files.slice();
@@ -123,11 +127,16 @@ async function writeFiles() {
     navFiles = files.slice().sort((a, b) => rankInMenu(a) - rankInMenu(b));
     const written = {};
     pageViews.forEach((view, i) => {
-        written[pageFiles[i].file] = pageHtml(view, project, pageFiles[i].file);
-        fs.writeFileSync(path.join(siteDir, pageFiles[i].file), written[pageFiles[i].file]);
+        written[pageFiles[i].file] = pageHtml(view, project, pageFiles[i]);
+        writeIfChanged(pageFiles[i].file, written[pageFiles[i].file]);
+        // old address of the page (frames of the pages, links): opens the new one
+        writeIfChanged(pageFiles[i].legacy, redirectHtml(pageFiles[i].file));
     });
+    pageFiles.forEach(f => files.push({ file: f.legacy, page: `${f.page} (ancienne adresse)`, viewId: null }));
+    files.forEach(f => { delete f.legacy; });
     written['configuration.html'] = configurationHtml(project, configurationView, pageFiles);
-    fs.writeFileSync(path.join(siteDir, 'configuration.html'), written['configuration.html']);
+    writeIfChanged('configuration.html', written['configuration.html']);
+    writeConfigurationFiles(project, pageViews, paths);
     // access to the data of the site (API) for the pages of the folder
     fs.copyFileSync(path.join(__dirname, 'site-api.client.js'), path.join(siteDir, 'site-api.js'));
     // scripts of the page Courbes and of the configuration of its graphs
@@ -161,10 +170,15 @@ async function writeFiles() {
 
     // remove the files of the pages deleted or renamed since the last save
     const previous = readManifest();
-    previous.filter(old => !files.some(f => f.file === old.file)).forEach(old => {
-        const file = path.join(siteDir, path.basename(old.file));
+    previous.filter(old => !files.some(f => f.file === old.file) && SITE_FILE.test(old.file)).forEach(old => {
+        const file = path.join(siteDir, old.file);
         if (fs.existsSync(file)) {
             fs.unlinkSync(file);
+        }
+        // folder of a deleted page
+        const folder = path.dirname(file);
+        if (folder !== siteDir && fs.existsSync(folder) && !fs.readdirSync(folder).length) {
+            fs.rmdirSync(folder);
         }
     });
     fs.writeFileSync(path.join(siteDir, MANIFEST), JSON.stringify({ site: siteName, updated: new Date().toISOString(), files }, null, 2));
@@ -177,6 +191,105 @@ async function writeFiles() {
 function order(files) {
     const index = files.findIndex(f => f.file !== 'accueil.html' && f.file !== 'courbes.html');
     return index < 0 ? files.length : index;
+}
+
+/** files of the folder written by this module: page, pages/<page>/<file>, old addresses */
+const SITE_FILE = /^(pages\/[a-z0-9-]+\/)?[a-z0-9-]+\.(html|js)$/;
+
+/**
+ * address of each page in the folder, like the tree of the menu (panel Sites):
+ * pages/<page>/index.html for a page of the first level (and the pages out of the menu), pages/<page>/<sub-page>.html for its sub-pages
+ */
+function pagePaths(project, pageViews) {
+    const items = (project.hmi.layout && project.hmi.layout.navigation && project.hmi.layout.navigation.items) || [];
+    const parentOf = {};
+    items.forEach(item => (item.children || []).forEach(child => {
+        if (item.view && child.view) {
+            parentOf[child.view] = item.view;
+        }
+    }));
+    const byId = {};
+    pageViews.forEach(view => { byId[view.id] = view; });
+    const folders = {};
+    const usedFolders = new Set();
+    const paths = {};
+    pageViews.filter(view => !byId[parentOf[view.id]]).forEach(view => {
+        folders[view.id] = fileName(view.name, usedFolders).replace(/\.html$/, '');
+        paths[view.id] = `pages/${folders[view.id]}/index.html`;
+    });
+    const usedInFolder = {};
+    pageViews.filter(view => byId[parentOf[view.id]]).forEach(view => {
+        const folder = folders[parentOf[view.id]];
+        const used = usedInFolder[folder] = usedInFolder[folder] || new Set(['index.html']);
+        paths[view.id] = `pages/${folder}/${fileName(view.name, used)}`;
+    });
+    return paths;
+}
+
+/** writes the file only when its content changed (the date of the writing does not count) */
+function writeIfChanged(relative, content) {
+    const file = path.join(siteDir, relative);
+    const withoutDate = text => text.replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}(:\d{2})?/g, '');
+    try {
+        if (withoutDate(fs.readFileSync(file, 'utf8')) === withoutDate(content)) {
+            return false;
+        }
+    } catch (err) {
+        // new file
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+    return true;
+}
+
+/** old address of a page: opens its new address (pages/...) */
+function redirectHtml(target) {
+    const url = `/site/${encodeURIComponent(siteName)}/fichiers/${target}`;
+    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${esc(url)}"><title>${esc(target)}</title></head>
+<body><p>Page déplacée : <a href="${esc(url)}">${esc(url)}</a></p><script>location.replace(${JSON.stringify(url)} + location.search + location.hash);</script></body></html>`;
+}
+
+/**
+ * configuration/ of the site: site.json (site, home page), pages.json (tree of the pages and their files),
+ * tags.json (library of the tags of the site: one definition per tag, used by all the pages), navigation.json (menu);
+ * assets/ (images, icons, css, js of the site)
+ */
+function writeConfigurationFiles(project, pageViews, paths) {
+    const layout = project.hmi.layout || {};
+    const navigation = layout.navigation || { items: [] };
+    const names = {};
+    pageViews.forEach(view => { names[view.id] = view.name; });
+    const pageEntry = (viewId, parent) => names[viewId] ? { id: viewId, name: names[viewId], file: paths[viewId], parent: parent || null, home: viewId === layout.start } : null;
+    const tree = [];
+    const listed = new Set();
+    (navigation.items || []).forEach(item => {
+        const entry = pageEntry(item.view);
+        if (entry) {
+            listed.add(item.view);
+            entry.inMenu = true;
+            tree.push(entry);
+        }
+        const children = (item.children || []).map(child => pageEntry(child.view, entry ? item.view : null)).filter(Boolean);
+        children.forEach(child => { listed.add(child.id); child.inMenu = true; });
+        if (entry) {
+            entry.children = children;
+        } else {
+            tree.push(...children);
+        }
+    });
+    pageViews.filter(view => !listed.has(view.id)).forEach(view => tree.push(Object.assign(pageEntry(view.id), { inMenu: false, children: [] })));
+    const tags = [];
+    Object.values(project.devices || {}).forEach(device => Object.values(device.tags || {}).forEach(tag => {
+        if (!tag.sysType) {
+            tags.push({ id: tag.id, name: tag.name, device: device.name, deviceId: device.id, address: tag.address || null, type: tag.type || null, description: tag.description || '' });
+        }
+    }));
+    const json = value => JSON.stringify(value, null, 2);
+    writeIfChanged('configuration/site.json', json({ site: siteName, home: layout.start ? pageEntry(layout.start) : null, pages: pageViews.length, tags: tags.length }));
+    writeIfChanged('configuration/pages.json', json(tree));
+    writeIfChanged('configuration/tags.json', json(tags));
+    writeIfChanged('configuration/navigation.json', json(navigation));
+    ['images', 'icons', 'css', 'js'].forEach(folder => fs.mkdirSync(path.join(siteDir, 'assets', folder), { recursive: true }));
 }
 
 function readManifest() {
@@ -199,15 +312,54 @@ function fileName(pageName, used) {
     return name;
 }
 
-/** page with the synoptic (SVG of the editor) and the definition of its objects */
-function pageHtml(view, project, file) {
+/** page with the synoptic (SVG of the editor) and the definition of its objects; page = { file, legacy } */
+/** frames of a combined view: page shown (link to its file), position, size, zoom */
+function cardsTable(view) {
+    let cards = [];
+    try {
+        cards = JSON.parse(view.svgcontent || '[]');
+    } catch (err) {
+        // content not readable
+    }
+    if (!cards.length) {
+        return '<p class="empty">Aucun cadre.</p>';
+    }
+    // built here: the cells contain links (table() escapes its cells)
+    const rows = cards.map((c, i) => {
+        const card = c.card || {};
+        const target = card.type === 'view' ? navFiles.find(f => f.page === card.data) : null;
+        const content = card.type === 'view'
+            ? (target ? `<a href="${esc(target.file)}">${esc(card.data)}</a>` : esc(card.data || '(aucune page)'))
+            : `${esc(card.type || '')} ${esc(card.data || '')}`;
+        return `<tr><td>${i + 1}</td><td>${content}</td><td>${esc(c.x)}, ${esc(c.y)}</td><td>${esc(c.cols)} × ${esc(c.rows)}</td><td>${esc(card.zoom || 1)}</td></tr>`;
+    });
+    return `<table><thead><tr><th>Cadre</th><th>Page</th><th>Position (colonne, ligne)</th><th>Taille (colonnes × lignes)</th><th>Zoom</th></tr></thead><tbody>
+${rows.join('')}
+</tbody></table>`;
+}
+
+function pageHtml(view, project, page) {
+    const file = page.file;
     const profile = view.profile || {};
     const tags = tagNames(project);
     const items = Object.values(view.items || {});
     const liveUrl = `/site/${encodeURIComponent(siteName)}/home/${encodeURIComponent(view.name)}`;
     const live = view.id === CURVES_VIEW ? curvesLive() : view.id === HISTORY_VIEW ? historyLive() : view.id === ALARMS_VIEW ? alarmsLive() : '';
     // the page that shows this file in a frame: only the live part
-    const own = showsFile(view, file);
+    const own = showsFile(view, page.legacy) || showsFile(view, file);
+    // page "cards" (combined view): its content is the list of the pages shown in its frames, not a drawing
+    if (view.type === 'cards') {
+        return document(`${view.name} - ${siteName}`, `${navBar(file)}
+<header>
+  <h1>${esc(view.name)} <small>${esc(siteName)}</small></h1>
+  <p class="info">Vue combinée : plusieurs pages affichées ensemble dans des cadres. Affichage en direct : <a href="${liveUrl}">${esc(liveUrl)}</a></p>
+</header>
+<section>
+  <h2>Pages affichées</h2>
+  ${cardsTable(view)}
+</section>
+${jsonBlock('fuxa-view', view)}`);
+    }
     return document(`${view.name} - ${siteName}`, `${navBar(file)}
 <header>
   <h1>${esc(view.name)} <small>${esc(siteName)}</small></h1>
@@ -870,6 +1022,7 @@ function document(title, body) {
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<base href="/site/${encodeURIComponent(siteName)}/fichiers/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>

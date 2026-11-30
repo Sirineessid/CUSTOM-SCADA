@@ -8,7 +8,7 @@
         </mat-list-item>
         <ng-container *ngFor="let item of layout.navigation.items; let i = index">
             <mat-list-item [ngClass]="'menu-item-' + layout.navigation.type" style="width: unset" [style.color]="layoutNavigation.fgcolor">
-                <button type="button" mat-button class="sidenav-btn sidenav-submenu-btn" (click)="isExpandable(item) ? toggleSubMenu(item) : onGoTo(item)"
+                <button type="button" mat-button class="sidenav-btn sidenav-submenu-btn" (click)="onItemClick(item)"
                         [style.color]="layoutNavigation.fgcolor"
                         [ngSwitch]="layout.navigation.type">
                     <div *ngSwitchCase="'icon'" class="menu-item-content-icon">

@@ -22,10 +22,13 @@
  * GET  /alarms                   active alarms (filters: type, tag, text)
  * GET  /alarms/history?from=&to= history of the alarms
  * POST /alarms/:alarm_id/ack     acknowledge an alarm (all the alarms: POST /alarms/ack)
+ * GET  /tags/usages?tags=        where the tags are used (pages, charts, alarms, graphs, commands, scenarios...)
  */
 
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const api = require('./api');
 const { ApiError, badRequest, notFound, send, handle, jsonErrors, period, integer, list, body } = require('./api-v1-common');
@@ -208,6 +211,42 @@ function router(runtime, settings, siteId) {
             tags = tags.filter(t => t.recorded === (recorded === 'true'));
         }
         send(res, tags, meta({ count: tags.length }));
+    }));
+
+    /**
+     * where the tags are used (library of the tags of the site): pages (objects), charts, alarms, scripts, reports,
+     * graphs of the page Courbes, remote commands, scenarios; ?tags=id1,id2 (all the tags of the site when empty)
+     */
+    app.get('/tags/usages', h(async (req, res) => {
+        const prj = await project();
+        const all = api.allTags(prj);
+        const ids = String(req.query.tags || '').split(',').map(t => t.trim()).filter(Boolean);
+        // unknown tags (just deleted in the editor...): no usage
+        const wanted = ids.length ? all.filter(t => ids.includes(t.id) || ids.includes(t.name)) : all;
+        let graphSets = [];
+        try {
+            graphSets = JSON.parse(fs.readFileSync(path.join(path.dirname(settings.workDir), '_appdata', 'courbes-graphes.json'), 'utf8')).sets || [];
+        } catch (err) {
+            // no graphs configured
+        }
+        const result = {};
+        wanted.forEach(tag => {
+            const quoted = JSON.stringify(tag.id);
+            const has = value => JSON.stringify(value || null).includes(quoted);
+            const list = [];
+            ((prj.hmi && prj.hmi.views) || []).forEach(view => Object.values(view.items || {}).filter(has).forEach(item => {
+                list.push({ type: 'page', page: view.name, viewId: view.id, object: item.name || item.id, objectType: item.type });
+            }));
+            (prj.charts || []).filter(has).forEach(c => list.push({ type: 'chart', name: c.name, id: c.id }));
+            (prj.alarms || []).filter(has).forEach(a => list.push({ type: 'alarm', name: a.name }));
+            (prj.scripts || []).filter(has).forEach(s => list.push({ type: 'script', name: s.name }));
+            (prj.reports || []).filter(has).forEach(r => list.push({ type: 'report', name: r.name }));
+            graphSets.forEach(set => (set.graphs || []).filter(has).forEach(g => list.push({ type: 'graph', name: g.title || g.id, set: set.name })));
+            commands.getConfig().commands.filter(has).forEach(c => list.push({ type: 'command', name: c.name }));
+            scenarios.getConfig().rules.filter(has).forEach(r => list.push({ type: 'scenario', name: r.name }));
+            result[tag.id] = { id: tag.id, name: tag.name, device: tag.deviceName, count: list.length, usages: list };
+        });
+        send(res, result, meta({ count: wanted.length }));
     }));
 
     app.get('/tags/:tag', h(async (req, res) => {

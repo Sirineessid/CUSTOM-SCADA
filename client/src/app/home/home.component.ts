@@ -14,7 +14,7 @@ import { HmiService, ScriptOpenCard, ScriptSetView } from '../_services/hmi.serv
 import { ProjectService } from '../_services/project.service';
 import { AuthService } from '../_services/auth.service';
 import { GaugesManager } from '../gauges/gauges.component';
-import { Hmi, View, ViewType, NaviModeType, NotificationModeType, ZoomModeType, HeaderSettings, LinkType, HeaderItem, Variable, GaugeStatus, GaugeSettings, GaugeEventType, LoginOverlayColorType, GaugeEvent } from '../_models/hmi';
+import { Hmi, View, ViewType, NaviModeType, NotificationModeType, ZoomModeType, HeaderSettings, LinkType, HeaderItem, Variable, GaugeStatus, GaugeSettings, GaugeEventType, LoginOverlayColorType, GaugeEvent, NaviItem } from '../_models/hmi';
 import { LoginComponent } from '../login/login.component';
 import { AlarmViewComponent } from '../alarms/alarm-view/alarm-view.component';
 import { Utils } from '../_helpers/utils';
@@ -233,6 +233,16 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
         } catch (err) {
             return null;
         }
+    }
+
+    /** custom-SCADA: tabs shown above the page: the page and its sub-pages, when its menu entry shows them as tabs */
+    get subTabs(): NaviItem[] {
+        const viewId = this.homeView?.id;
+        const parent = (this.hmi?.layout?.navigation?.items || []).find(item => item.view === viewId || item.children?.some(c => c.view === viewId));
+        if (!parent || parent.subMode !== 'tabs' || !parent.children?.length) {
+            return [];
+        }
+        return [parent].concat(parent.children).filter(item => item.view && this.projectService.getViewFromId(item.view));
     }
 
     async onGoToPage(viewId: string, force: boolean = false, options: any = {}) {

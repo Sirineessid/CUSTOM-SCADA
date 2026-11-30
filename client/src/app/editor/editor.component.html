@@ -60,8 +60,16 @@
                             <span>{{'editor.sites' | translate}}</span>
                         </mat-panel-title>
                         <mat-icon aria-label="Add" matTooltip="{{'editor.sites-add' | translate}}" *ngIf="panelsState.panelSites" class="leftbar-edit-btn"
-                            (click)="sitesList.onAddSite();$event.stopPropagation()">create_new_folder
+                            [matMenuTriggerFor]="newSiteMenu" (click)="$event.stopPropagation()">create_new_folder
                         </mat-icon>
+                        <mat-menu #newSiteMenu="matMenu">
+                            <button mat-menu-item (click)="sitesList.onAddSite('pilote')">
+                                <mat-icon>dashboard</mat-icon>{{'editor.sites-new-pilote' | translate}}
+                            </button>
+                            <button mat-menu-item (click)="sitesList.onAddSite('vide')">
+                                <mat-icon>crop_square</mat-icon>{{'editor.sites-new-vide' | translate}}
+                            </button>
+                        </mat-menu>
                         <mat-icon aria-label="Import" matTooltip="{{'editor.sites-import' | translate}}" *ngIf="panelsState.panelSites" class="leftbar-edit-btn"
                             (click)="sitesList.onImportSite();$event.stopPropagation()">drive_folder_upload
                         </mat-icon>
@@ -77,11 +85,25 @@
                                                [views]="hmi?.views"
                                                [selectedViewId]="currentView?.id"
                                                [navigation]="hmi?.layout?.navigation"
+                                               [startViewId]="hmi?.layout?.start"
                                                (selectPage)="onSelectSitePage($event)"
                                                (addPage)="onAddDoc(true)"
-                                               (toggleMenu)="onToggleSitePageMenu($event)">
+                                               (toggleMenu)="onToggleSitePageMenu($event)"
+                                               (pageAction)="onSitePageAction($event)">
                         </app-editor-sites-list>
                     </div>
+                </mat-expansion-panel>
+                <!-- custom-SCADA: library of the tags of the site (search, filters, where each tag is used) -->
+                <mat-expansion-panel class="svg-workarea-leftbar-p" (opened)="panelsState.panelTags=true;savePanelState()" (closed)="panelsState.panelTags=false;savePanelState()"
+                    hideToggle="true" [expanded]="panelsState.panelTags">
+                    <mat-expansion-panel-header class="svg-workarea-leftbar-h">
+                        <mat-panel-title>
+                            <mat-icon aria-label="Select" *ngIf="panelsState.panelTags">expand_less</mat-icon>
+                            <mat-icon aria-label="Select" *ngIf="!panelsState.panelTags">expand_more</mat-icon>
+                            <span>{{'editor.tags-panel' | translate}}</span>
+                        </mat-panel-title>
+                    </mat-expansion-panel-header>
+                    <app-editor-tags-panel *ngIf="panelsState.panelTags" (selectPage)="onSelectSitePage($event)"></app-editor-tags-panel>
                 </mat-expansion-panel>
                 <mat-expansion-panel class="svg-workarea-leftbar-p" (opened)="panelsState.panelView=true;savePanelState()" (closed)="panelsState.panelView=false;savePanelState()"
                     hideToggle="true" [expanded]="panelsState.panelView">
@@ -101,7 +123,7 @@
                     </mat-expansion-panel-header>
                     <div appResize class="leftbar-panel view-panel" [(height)]="panelsState.panelViewHeight" [style.height.px]="panelsState.panelViewHeight"
                         (changeEnd)="savePanelState()">
-                        <app-editor-views-list [(views)]="hmi.views"
+                        <app-editor-views-list #viewsList [(views)]="hmi.views"
                                                [select]="currentView"
                                                (selected)="onSelectView($event, false)"
                                                (viewPropertyChanged)="onViewPropertyChanged($event)"

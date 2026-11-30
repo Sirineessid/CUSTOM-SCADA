@@ -14,7 +14,7 @@ const TEMPLATE = ['templates', 'site-pilote', 'site-pilote.fuxap'];
  * @param name name of the site, written in the title of the pages
  * @param appDir server folder of FUXA (the templates folder is next to it)
  */
-function create(name, appDir) {
+function create(name, appDir, model) {
     const file = path.resolve(appDir, '..', ...TEMPLATE);
     const project = JSON.parse(fs.readFileSync(file, 'utf8'));
     const views = project.hmi.views;
@@ -46,6 +46,38 @@ function create(name, appDir) {
         alarmsMenuItem()
     ];
     project.hmi.layout.start = 'v_site_accueil';
+    return model === 'vide' ? blank(project) : project;
+}
+
+/**
+ * site "vide": the pages of the site pilote on a white background, the page Accueil without objects
+ * (to draw a new synoptic), no tag: the chart of Courbes without curves, the table of Historiques with the date only
+ */
+function blank(project) {
+    project.hmi.views.forEach(view => {
+        view.profile = Object.assign({}, view.profile, { bkcolor: '#ffffffff' });
+        if (view.id === 'v_site_accueil') {
+            view.items = {};
+            view.variables = {};
+            view.svgcontent = `<svg width="${view.profile.width || 1280}" height="${view.profile.height || 720}" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg">
+ <g>
+  <title>Layer 1</title>
+ </g>
+</svg>`;
+        }
+        Object.values(view.items || {}).forEach(item => {
+            const options = item.property && item.property.options;
+            if (options && Array.isArray(options.columns)) {
+                options.columns = options.columns.filter(column => !column.variableId);
+            }
+        });
+    });
+    Object.values(project.devices || {}).forEach(device => {
+        device.tags = {};
+    });
+    (project.charts || []).forEach(chart => {
+        chart.lines = [];
+    });
     return project;
 }
 
