@@ -172,6 +172,9 @@
                                 <span class="icon-image"></span>
                                 <input #imagefile type="file" style="display: none;" (change)="onSetImage($event)" accept="image/png|jpg|svg" />
                             </div>
+                            <div class="svg-tool-button" matTooltip="{{'editor.tools-image-library' | translate}}" (click)="onAddResource()">
+                                <mat-icon>photo_library</mat-icon>
+                            </div>
                             <div id="tool_line" style="display: none;">
                                 <span class="icon-image"></span>
                             </div>

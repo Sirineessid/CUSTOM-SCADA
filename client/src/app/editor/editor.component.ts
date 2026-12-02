@@ -1895,8 +1895,19 @@ export class EditorComponent implements OnInit, AfterViewInit, OnDestroy {
                             console.error('SVG editor does not support image insertion');
                             return;
                         }
-                        svgEditor.setUrlImageToAdd(self.imagefile);
-                        self.setMode('image');
+                        fetch(this.imagefile).then(response => {
+                            if (!response.ok) {
+                                throw new Error(`Unable to load image (${response.status})`);
+                            }
+                            return response.blob();
+                        }).then(blob => {
+                            this.getBase64Image(blob, imgdata => {
+                                svgEditor.setUrlImageToAdd(imgdata);
+                                self.setMode('image');
+                            });
+                        }).catch(error => {
+                            console.error('Unable to load selected image', error);
+                        });
                     }
                 }
             }

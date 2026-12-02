@@ -26,6 +26,15 @@ export class ResourcesService {
         return this.http.post<any>(this.endPointConfig + '/api/resources/removeWidget', params, { headers: header });
     }
 
+    /** custom-SCADA: image saved in the library (group = folder), data = data URL or SVG text */
+    addLibraryImage(group: string, name: string, data: string): Observable<{ path: string }> {
+        return this.http.post<{ path: string }>(this.endPointConfig + '/api/resources/images', { group, name, data });
+    }
+
+    removeLibraryImage(path: string): Observable<any> {
+        return this.http.post<any>(this.endPointConfig + '/api/resources/images/remove', { path });
+    }
+
     generateImage(imageProperty: any) {
         let header = new HttpHeaders({ 'Content-Type': 'application/json' });
         const requestOptions: Object = {

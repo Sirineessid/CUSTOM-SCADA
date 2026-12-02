@@ -2,6 +2,25 @@
     <h1 mat-dialog-title class="dialog-title" mat-dialog-draggable>{{'resources.lib-images' | translate}}</h1>
     <mat-icon (click)="onNoClick()" class="dialog-close-btn">clear</mat-icon>
     <div mat-dialog-content class="mat-dialog-content">
+        <!-- custom-SCADA: add images or a whole folder to the library, background removed -->
+        <div class="lib-add">
+            <input class="lib-group" list="lib-groups" [(ngModel)]="group" placeholder="{{'resources.lib-group' | translate}}">
+            <datalist id="lib-groups">
+                <option *ngFor="let grp of resImages" [value]="grp.name"></option>
+            </datalist>
+            <button mat-stroked-button (click)="files.click()">
+                <mat-icon>add_photo_alternate</mat-icon>{{'resources.lib-add-images' | translate}}
+            </button>
+            <button mat-stroked-button (click)="folder.click()" matTooltip="{{'resources.lib-add-folder-tooltip' | translate}}">
+                <mat-icon>drive_folder_upload</mat-icon>{{'resources.lib-add-folder' | translate}}
+            </button>
+            <input #files type="file" multiple accept=".png,.jpg,.jpeg,.gif,.svg" style="display: none" (change)="onAddFiles($event, false)">
+            <input #folder type="file" webkitdirectory multiple style="display: none" (change)="onAddFiles($event, true)">
+            <label class="lib-remove-bg" matTooltip="{{'resources.lib-remove-bg-tooltip' | translate}}">
+                <input type="checkbox" [(ngModel)]="removeBg">{{'resources.lib-remove-bg' | translate}}
+            </label>
+        </div>
+        <div class="lib-info" *ngIf="progress || error" [class.lib-error]="!!error">{{(error || progress) | translate}}</div>
         <mat-accordion multi="true">
             <mat-expansion-panel *ngFor="let grpImages of resImages" class="my-expansion-panel lib-image-panel">
                 <mat-expansion-panel-header class="header" [collapsedHeight]="'40px'" [expandedHeight]="'40px'">
@@ -27,6 +46,7 @@
                     <ng-template #imageTemplate>
                         <img [src]="item.path" [id]="item.path">
                     </ng-template>
+                    <mat-icon class="lib-image-remove" matTooltip="{{'resources.lib-remove' | translate}}" (click)="onRemove($event, item.label, item.name)">delete</mat-icon>
                 </div>
 
             </mat-expansion-panel>

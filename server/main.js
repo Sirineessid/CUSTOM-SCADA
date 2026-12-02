@@ -119,8 +119,9 @@ try {
     settings.settingsFile = settingsFile;
     settings.environment = process.env.NODE_ENV || 'prod';
     settings.uploadFileDir = '_upload_files';
-    settings.imagesFileDir = path.resolve(rootDir, '_images');
-    settings.widgetsFileDir = path.resolve(rootDir, '_widgets');
+    // custom-SCADA: the instances of the sites share the library of images and widgets of the main FUXA
+    settings.imagesFileDir = process.env.FUXA_IMAGES_DIR || path.resolve(rootDir, '_images');
+    settings.widgetsFileDir = process.env.FUXA_WIDGETS_DIR || path.resolve(rootDir, '_widgets');
     settings.reportsDir = path.resolve(rootDir, '_reports');
     settings.webcamSnapShotsDir = path.resolve(rootDir, settings.webcamSnapShotsDir);
     settings.logDir = path.resolve(rootDir, settings.logDir);

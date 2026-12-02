@@ -71,6 +71,56 @@ module.exports = {
         });
 
         /**
+         * custom-SCADA: POST an image in the library { group, name, data: data URL (png, jpg, gif) or SVG text }
+         * the group is a folder of _images (created if new), an image with the same name is replaced
+         */
+        resourcesApp.post('/api/resources/images', secureFnc, function (req, res) {
+            const permission = checkGroupsFnc(req);
+            if (res.statusCode === 403) {
+                runtime.logger.error("api post resources/images: Tocken Expired");
+            } else if (!authJwt.haveAdminPermission(permission)) {
+                res.status(401).json({ error: "unauthorized_error", message: "Unauthorized!" });
+                runtime.logger.error("api post resources/images: Unauthorized!");
+            } else {
+                try {
+                    const image = libraryImage(req.body || {});
+                    const dir = path.join(runtime.settings.imagesFileDir, image.group);
+                    fs.mkdirSync(dir, { recursive: true });
+                    fs.writeFileSync(path.join(dir, image.file), image.content);
+                    runtime.logger.info(`library image '${image.group}/${image.file}' saved`);
+                    res.json({ path: `_images/${image.group}/${image.file}` });
+                } catch (err) {
+                    res.status(400).json({ error: err.code || "unexpected_error", message: err.message || err.toString() });
+                    runtime.logger.error("api post resources/images: " + (err.message || err));
+                }
+            }
+        });
+
+        /**
+         * custom-SCADA: POST remove an image of the library { path: _images/<group>/<file> }
+         */
+        resourcesApp.post('/api/resources/images/remove', secureFnc, function (req, res) {
+            const permission = checkGroupsFnc(req);
+            if (res.statusCode === 403) {
+                runtime.logger.error("api post resources/images/remove: Tocken Expired");
+            } else if (!authJwt.haveAdminPermission(permission)) {
+                res.status(401).json({ error: "unauthorized_error", message: "Unauthorized!" });
+                runtime.logger.error("api post resources/images/remove: Unauthorized!");
+            } else {
+                const relPath = String((req.body && req.body.path) || '').replace(/^_images\//, '');
+                const resolved = resolveWithin(runtime.settings.imagesFileDir, relPath);
+                if (!resolved || !IMAGE_EXT.includes(path.extname(resolved.resolvedTarget).toLowerCase())) {
+                    return res.status(400).json({ error: "invalid_path", message: "Invalid image path." });
+                }
+                if (fs.existsSync(resolved.resolvedTarget)) {
+                    fs.unlinkSync(resolved.resolvedTarget);
+                }
+                runtime.logger.info(`library image '${relPath}' removed`);
+                res.end();
+            }
+        });
+
+        /**
          * GET Server resources folder content
          */
         resourcesApp.get('/api/resources/resources', secureFnc, function (req, res) {
@@ -349,6 +399,32 @@ module.exports = {
 
         return resourcesApp;
     }
+}
+
+const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.gif', '.svg'];
+
+/**
+ * checked image of the library: group and file names without path, known type, content decoded
+ */
+function libraryImage(body) {
+    const clean = (text) => String(text || '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '').replace(/^\.+/, '').trim().slice(0, 80);
+    const group = clean(body.group);
+    const name = clean(String(body.name || '').replace(/\.[^.]*$/, ''));
+    if (!group || !name) {
+        throw { code: 'invalid_name', message: 'Missing group or name of the image.' };
+    }
+    const data = String(body.data || '');
+    if (/^\s*(<\?xml|<svg)/i.test(data)) {
+        if (/<script/i.test(data)) {
+            throw { code: 'invalid_image', message: 'SVG with script refused.' };
+        }
+        return { group, file: name + '.svg', content: data };
+    }
+    const match = data.match(/^data:image\/(png|jpeg|jpg|gif);base64,(.+)$/);
+    if (!match) {
+        throw { code: 'invalid_image', message: 'Image PNG, JPG, GIF or SVG expected.' };
+    }
+    return { group, file: name + '.' + (match[1] === 'jpeg' ? 'jpg' : match[1]), content: Buffer.from(match[2], 'base64') };
 }
 
 function getDirectories(pathDir) {

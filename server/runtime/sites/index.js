@@ -597,7 +597,10 @@ function start(site) {
             SCADA_AUTH_SECRET: accounts.siteSecret(),
             FUXA_SITE: site.name,
             // the plugins (S7, OPC UA...) installed in the main FUXA are used by all the sites
-            FUXA_PACKAGE_DIR: settings.packageDir
+            FUXA_PACKAGE_DIR: settings.packageDir,
+            // one library of images and widgets for all the sites
+            FUXA_IMAGES_DIR: settings.imagesFileDir,
+            FUXA_WIDGETS_DIR: settings.widgetsFileDir
         }),
         stdio: ['ignore', log, log],
         windowsHide: true
