@@ -1175,7 +1175,7 @@ export class EditorComponent implements OnInit, AfterViewInit, OnDestroy {
         const items = (this.hmi?.layout?.navigation?.items) || [];
         const pages: View[] = [];
         items.forEach(item => {
-            if (item.children?.length) {
+            if (item.view && !item.view.startsWith('[')) {
                 const view = this.hmi?.views?.find(v => v.id === item.view);
                 if (view) {
                     pages.push(view);
