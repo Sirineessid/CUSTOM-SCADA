@@ -135,9 +135,12 @@ async function writeFiles() {
             return;
         }
         const parent = navFiles.find(f => f.viewId === item.view);
-        const children = item.children.map(child => navFiles.find(f => f.viewId === child.view)).filter(Boolean);
+        const children = item.children.map(child => {
+            const found = navFiles.find(f => f.viewId === child.view);
+            return found ? { ...found, bkcolor: child.bkcolor } : null;
+        }).filter(Boolean);
         if (parent && children.length) {
-            navGroups.push({ parent, children });
+            navGroups.push({ item, parent, children });
         }
     });
     const written = {};
@@ -974,7 +977,7 @@ function jsonBlock(id, value) {
  */
 function navBar(current) {
     const base = `/site/${encodeURIComponent(siteName)}`;
-    const link = (href, text, active, title) => `<a href="${href}"${active ? ' class="active"' : ''}${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</a>`;
+    const link = (href, text, active, title, bkcolor) => `<a href="${href}"${active ? ' class="active"' : ''}${title ? ` title="${esc(title)}"` : ''}${bkcolor ? ` style="background:${esc(bkcolor)}"` : ''}>${esc(text)}</a>`;
     // custom-SCADA: sub-pages are shown inside a dropdown under their parent page
     const groupedFiles = new Set(navGroups.reduce((all, group) => all.concat(group.children.map(child => child.file)), []));
     const parents = new Map(navGroups.map(group => [group.parent.file, group]));
@@ -984,9 +987,10 @@ function navBar(current) {
             return link(f.file, f.page, f.file === current);
         }
         const open = group.children.some(child => child.file === current) ? ' open' : '';
-        const children = group.children.map(child => link(child.file, child.page, child.file === current)).join('');
+        const bg = (group.item && group.item.bkcolor) || '#ffffff';
+        const children = group.children.map(child => link(child.file, child.page, child.file === current, null, child.bkcolor)).join('');
         return `<details class="sitenav-dropdown"${open}><summary>${esc(f.page)} &#9662;</summary>` +
-            `<div class="sitenav-dropdown-list">${link(f.file, f.page, f.file === current)}${children}</div></details>`;
+            `<div class="sitenav-dropdown-list" style="background:${esc(bg)}">${link(f.file, f.page, f.file === current)}${children}</div></details>`;
     }).join('');
     return `<nav class="sitenav" id="sitenav" data-site="${esc(siteName)}" data-file="${esc(current)}">
   <a href="${base}/home" class="back" onclick="if (history.length > 1 && document.referrer) { history.back(); return false; }">&#8592; Retour</a>

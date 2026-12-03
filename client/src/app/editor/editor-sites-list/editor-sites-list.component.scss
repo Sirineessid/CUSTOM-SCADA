@@ -29,7 +29,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: calc(100% - 70px);
+        max-width: calc(100% - 92px);
     }
 
     .site-current .site-name {
@@ -38,6 +38,27 @@
 
     .site-page {
         padding-left: 18px;
+    }
+
+    .site-subpage {
+        padding-left: 32px;
+    }
+
+    .site-config-only {
+        opacity: 0.72;
+    }
+
+    .site-group {
+        font-size: 11px;
+        opacity: 0.65;
+        padding-top: 4px;
+        padding-bottom: 2px;
+        text-transform: uppercase;
+    }
+
+    .leftbar-item mat-icon.site-add-menu {
+        font-size: 16px;
+        margin-right: 2px;
     }
 
     .site-state {

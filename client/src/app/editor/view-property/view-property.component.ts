@@ -63,6 +63,9 @@ export class ViewPropertyComponent implements OnInit, OnDestroy {
         if (!this.data.name) {
             this.formGroup.controls.name.addValidators(this.isValidName());
         }
+        if (!this.data.submenuBkcolor) {
+            this.data.submenuBkcolor = '#ffffff';
+        }
         this.formGroup.updateValueAndValidity();
 
         this.formGroup.controls.type.valueChanges.pipe(
@@ -128,4 +131,6 @@ export interface ViewPropertyType {
     profile: DocProfile;
     property: ViewProperty;
     existingNames?: string[];
+    /** custom-SCADA: background color of the sub-menu of this page */
+    submenuBkcolor?: string;
 }

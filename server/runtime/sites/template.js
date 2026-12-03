@@ -32,9 +32,10 @@ function create(name, appDir, model) {
     }
     views.push(configurationView(name, charts || views[0]));
     views.push(alarmsView(name, charts || views[0]));
-    SUPERVISION_PAGES.forEach(page => {
-        views.push(supervisionView(page, name, charts || views[0]));
-    });
+    // custom-SCADA: no more sub-menu by default (the user can add one with the "Add Submenu" button of the site)
+    // SUPERVISION_PAGES.forEach(page => {
+    //     views.push(supervisionView(page, name, charts || views[0]));
+    // });
     // order of the pages in the editor: Accueil, its sub-pages, Courbes, Configuration, Historiques, Alarmes
     const order = ['v_site_accueil'].concat(SUPERVISION_PAGES.map(page => page.id),
         ['v_site_courbes', 'v_site_configuration', 'v_site_historique', ALARMS_VIEW]);
@@ -44,7 +45,7 @@ function create(name, appDir, model) {
     // custom-SCADA: Accueil owns the supervision sub-pages, shown as tabs in exploitation
     const accueilItem = menuItem('n_accueil', 'Accueil', 'v_site_accueil', 'home');
     accueilItem.subMode = 'menu';
-    accueilItem.children = SUPERVISION_PAGES.map(page => menuItem(`n_${page.prefix}`, page.name, page.id, 'dashboard'));
+    accueilItem.children = [];
     // the page Alarmes of the site replaces the alarm page of FUXA ([alarms]) in the menu
     navigation.items = [
         accueilItem,
