@@ -111,7 +111,8 @@ export class EditorViewsListComponent {
                 name: view.name,
                 type: view.type || ViewType.svg,
                 profile: view.profile,
-                property: view.property}
+                property: view.property,
+                submenuBkcolor: view.submenuBkcolor}
         });
 
         dialogRef.afterClosed().subscribe(result => {
@@ -120,6 +121,7 @@ export class EditorViewsListComponent {
                 if (result.profile.width) {view.profile.width = parseInt(result.profile.width);}
                 if (result.profile.margin >= 0) {view.profile.margin = parseInt(result.profile.margin);}
                 view.profile.bkcolor = result.profile.bkcolor;
+                view.submenuBkcolor = result.submenuBkcolor;
                 if (result.property?.events) {
                     view.property ??= { events: [], actions: [] };
                     view.property.events = result.property.events;

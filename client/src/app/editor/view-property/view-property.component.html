@@ -106,6 +106,26 @@
                                [cpOKButtonText]="'OK'"
                                [cpOKButtonClass]="'cpOKButtonClass'" />
                     </div>
+                    <!-- custom-SCADA: background color of the sub-menu (sub-pages) of this page -->
+                    <div class="my-form-field block mt5">
+                        <span>{{'dlg.docproperty-submenu-background' | translate}}</span>
+                        <input style="width: 292px; border: 1px solid rgba(0,0,0,0.2); height:15px !important"
+                               readonly
+                               [(colorPicker)]="data.submenuBkcolor"
+                               class="input-color"
+                               title="Change submenu background color"
+                               [style.background]="data.submenuBkcolor"
+                               [cpPresetColors]="defaultColor"
+                               [cpAlphaChannel]="'always'"
+                               [cpPosition]="'bottom'"
+                               [value]="data.submenuBkcolor"
+                               [cpCancelButton]="true"
+                               [cpCancelButtonClass]="'cpCancelButtonClass'"
+                               [cpCancelButtonText]="'Cancel'"
+                               [cpOKButton]="true"
+                               [cpOKButtonText]="'OK'"
+                               [cpOKButtonClass]="'cpOKButtonClass'" />
+                    </div>
                     <div class="my-form-field block mt5">
                         <span>{{'dlg.docproperty-renderDelay' | translate}}</span>
                         <input numberOnly

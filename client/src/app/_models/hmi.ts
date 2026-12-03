@@ -27,6 +27,8 @@ export class View {
     type: ViewType;
     /** Property with events of view like Open or Close */
     property: ViewProperty;
+    /** custom-SCADA: background color of the sub-menu of this page (its sub-pages) */
+    submenuBkcolor?: string;
 
     constructor(id?: string, type?: ViewType, name?: string) {
         this.id = id;
@@ -119,6 +121,10 @@ export class NaviItem {
     permission: number;
     permissionRoles: PermissionRoles;
 	children?: NaviItem[];
+    /** custom-SCADA: navigation between the sub-pages in the mode exploitation: sub-menu (default) or tabs above the page */
+    subMode?: 'menu' | 'tabs';
+    /** custom-SCADA: background color of this menu entry when it is a sub-page */
+    bkcolor?: string;
 }
 
 export class HeaderSettings {
@@ -217,6 +223,8 @@ export class ViewProperty {
     events: GaugeEvent[] = [];
     startLocation?: MapsLocation;
     startZoom?: number;
+    /** custom-SCADA: background color of this page when it is used as a sub-menu */
+    submenuBkcolor?: string;
 }
 export class GaugeProperty {
     variableId: string;

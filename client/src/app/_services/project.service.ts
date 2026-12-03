@@ -507,9 +507,21 @@ export class ProjectService {
         }
         // custom-SCADA: the menu entries of the deleted page are removed too
         const navigation = this.projectData.hmi.layout?.navigation;
-        if (navigation?.items?.some(item => item.view === view.id)) {
-            navigation.items = navigation.items.filter(item => item.view !== view.id);
-            this.saveLayout();
+        if (navigation?.items) {
+            let changed = false;
+            navigation.items.forEach(item => {
+                if (item.children?.some(child => child.view === view.id)) {
+                    item.children = item.children.filter(child => child.view !== view.id);
+                    changed = true;
+                }
+            });
+            if (navigation.items.some(item => item.view === view.id)) {
+                navigation.items = navigation.items.filter(item => item.view !== view.id);
+                changed = true;
+            }
+            if (changed) {
+                this.saveLayout();
+            }
         }
         this.storage.setServerProjectData(ProjectDataCmdType.DelView, view, this.projectData).subscribe(result => {
         }, err => {

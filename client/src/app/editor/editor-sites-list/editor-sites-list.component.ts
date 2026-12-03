@@ -33,8 +33,15 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
     @Output() selectPage = new EventEmitter<string>();
     @Output() addPage = new EventEmitter<void>();
     @Output() toggleMenu = new EventEmitter<string>();
+    /** tree of the pages: sub-page, order, level, home page, rename, delete (made by the editor) */
+    @Output() pageAction = new EventEmitter<SitePageAction>();
+    /** home page of the project open in the editor */
+    @Input() startViewId: string;
+    /** page dragged in the tree */
+    private dragged: string = null;
 
     private static readonly openViewKey = 'custom-scada.sites.open-view';
+    private static readonly addSubKey = 'custom-scada.sites.add-sub';
     private static readonly siteNameRegex = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
     /** page Configuration of a new site: its file is configuration.html (with all the properties of the site) */
     private static readonly configurationViewId = 'v_site_configuration';
@@ -72,6 +79,13 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
                 sessionStorage.removeItem(EditorSitesListComponent.openViewKey);
                 if (this.views.some(view => view.id === viewId)) {
                     setTimeout(() => this.selectPage.emit(viewId));
+                }
+            }
+            const addSubViewId = sessionStorage.getItem(EditorSitesListComponent.addSubKey);
+            if (addSubViewId) {
+                sessionStorage.removeItem(EditorSitesListComponent.addSubKey);
+                if (this.views.some(view => view.id === addSubViewId)) {
+                    setTimeout(() => this.pageAction.emit({ action: 'addSub', viewId: addSubViewId }));
                 }
             }
         }
@@ -203,6 +217,20 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
         window.open(site ? site.url : '/home', '_blank');
     }
 
+    /** add a sub-page under a category: on the current site, or open that site's editor */
+    onAddSubPage(site: SiteInfo, page: SitePage) {
+        if (site.name === this.currentSite) {
+            this.onAction('addSub', page);
+            return;
+        }
+        if (!site.running) {
+            this.toastr.warning(this.translateService.instant('editor.sites-not-running', { name: site.name }));
+            return;
+        }
+        sessionStorage.setItem(EditorSitesListComponent.addSubKey, page.id);
+        window.location.href = site.editorUrl;
+    }
+
     /** generated page of the site: diagnostic.html, versions.html... */
     onOpenSiteFile(site: SiteInfo, file: string) {
         window.open(`/site/${encodeURIComponent(site.name)}/fichiers/${file}`, '_blank');
@@ -229,7 +257,7 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
         return `${site.url}home?viewName=${encodeURIComponent(page.name)}`;
     }
 
-    onAddSite() {
+    onAddSite(modele: 'pilote' | 'vide' = 'pilote') {
         const dialogRef = this.dialog.open(EditNameComponent, {
             disableClose: true,
             position: { top: '60px' },
@@ -244,7 +272,7 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
         });
         dialogRef.afterClosed().subscribe(result => {
             if (result?.name) {
-                this.createSite(result.name.trim());
+                this.createSite(result.name.trim(), modele);
             }
         });
     }
@@ -333,9 +361,9 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
         });
     }
 
-    private createSite(name: string) {
+    private createSite(name: string, modele: string) {
         this.creating = true;
-        this.http.post<SiteInfo>(`${EndPointApi.getURL()}/api/sites`, { name }).subscribe({
+        this.http.post<SiteInfo>(`${EndPointApi.getURL()}/api/sites`, { name, modele }).subscribe({
             next: site => {
                 this.creating = false;
                 this.expanded[site.name] = true;
@@ -349,17 +377,55 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
         });
     }
 
-    /** pages of a site: the pages of the project open in the editor for the current site (always up to date) */
+    /**
+     * pages of a site: for the current site, the tree of its menu (pages, then their sub-pages),
+     * then the pages out of the menu (configuration only); for the other sites, the list of the server
+     */
     getPages(site: SiteInfo): SitePage[] {
         if (site.name === this.currentSite && this.views) {
-            // in the order of the menu, then the pages that are not in the menu
-            const menu = (this.navigation?.items || []).map(item => item.view);
-            const rank = (id: string) => menu.indexOf(id) < 0 ? menu.length : menu.indexOf(id);
-            return this.views.map((view, index) => ({ id: view.id, name: view.name, index }))
-                .sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index)
-                .map(page => ({ id: page.id, name: page.name }));
+            const byId = new Map(this.views.map(view => [view.id, view]));
+            const pages: SitePage[] = [];
+            (this.navigation?.items || []).forEach(item => {
+                const view = byId.get(item.view);
+                if (view) {
+                    pages.push({ id: view.id, name: view.name, depth: 0, inMenu: true, parent: null, hasChildren: !!item.children?.some(c => byId.has(c.view)), subMode: item.subMode || 'menu' });
+                }
+                (item.children || []).filter(child => byId.has(child.view)).forEach(child => {
+                    pages.push({ id: child.view, name: byId.get(child.view).name, depth: view ? 1 : 0, inMenu: true, parent: view ? view.id : null });
+                });
+            });
+            const listed = new Set(pages.map(page => page.id));
+            this.views.filter(view => !listed.has(view.id)).forEach(view => pages.push({ id: view.id, name: view.name, depth: 0, inMenu: false, parent: null }));
+            return pages;
         }
         return site.pages || [];
+    }
+
+    /** pages of the first level of the menu, that can receive a sub-page */
+    getParents(site: SiteInfo, page: SitePage): SitePage[] {
+        return this.getPages(site).filter(p => p.inMenu && p.depth === 0 && p.id !== page.id);
+    }
+
+    isHome(page: SitePage): boolean {
+        return page.id === this.startViewId;
+    }
+
+    onAction(action: SitePageAction['action'], page: SitePage, targetViewId?: string, value?: string) {
+        this.pageAction.emit({ action, viewId: page.id, targetViewId, value });
+    }
+
+    onDragStart(event: DragEvent, page: SitePage) {
+        this.dragged = page.id;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', page.id);
+    }
+
+    onDrop(event: DragEvent, page: SitePage) {
+        event.preventDefault();
+        if (this.dragged && this.dragged !== page.id && page.inMenu) {
+            this.pageAction.emit({ action: 'drop', viewId: this.dragged, targetViewId: page.id });
+        }
+        this.dragged = null;
     }
 
     trackPage(index: number, page: SitePage) {
@@ -367,7 +433,7 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
     }
 
     isInMenu(page: SitePage): boolean {
-        return (this.navigation?.items || []).some(item => item.view === page.id);
+        return (this.navigation?.items || []).some(item => item.view === page.id || item.children?.some(c => c.view === page.id));
     }
 
     isCurrentPage(site: SiteInfo, page: SitePage): boolean {
@@ -380,7 +446,7 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
      */
     getFile(site: SiteInfo, page: SitePage): SiteFile {
         const file = site.files?.find(f => f.viewId === page.id);
-        if (file || site.name !== this.currentSite) {
+        if (file) {
             return file;
         }
         const name = page.id === EditorSitesListComponent.configurationViewId ? 'configuration'
@@ -464,6 +530,22 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
 export interface SitePage {
     id: string;
     name: string;
+    /** tree of the current site: 0 page, 1 sub-page */
+    depth?: number;
+    inMenu?: boolean;
+    parent?: string;
+    hasChildren?: boolean;
+    /** navigation between its sub-pages in the mode exploitation */
+    subMode?: 'menu' | 'tabs';
+}
+
+export interface SitePageAction {
+    action: 'addSub' | 'home' | 'rename' | 'delete' | 'up' | 'down' | 'move' | 'drop' | 'subMode' | 'combined';
+    viewId: string;
+    /** move: new parent (null: first level of the menu); drop: page before which it is placed */
+    targetViewId?: string;
+    /** subMode: 'menu' or 'tabs' */
+    value?: string;
 }
 
 export interface SiteFile {

@@ -14,7 +14,7 @@ const TEMPLATE = ['templates', 'site-pilote', 'site-pilote.fuxap'];
  * @param name name of the site, written in the title of the pages
  * @param appDir server folder of FUXA (the templates folder is next to it)
  */
-function create(name, appDir) {
+function create(name, appDir, model) {
     const file = path.resolve(appDir, '..', ...TEMPLATE);
     const project = JSON.parse(fs.readFileSync(file, 'utf8'));
     const views = project.hmi.views;
@@ -32,20 +32,61 @@ function create(name, appDir) {
     }
     views.push(configurationView(name, charts || views[0]));
     views.push(alarmsView(name, charts || views[0]));
-    // order of the pages in the editor: Accueil, Courbes, Configuration, Historiques, Alarmes
-    const order = ['v_site_accueil', 'v_site_courbes', 'v_site_configuration', 'v_site_historique', ALARMS_VIEW];
+    // custom-SCADA: no more sub-menu by default (the user can add one with the "Add Submenu" button of the site)
+    // SUPERVISION_PAGES.forEach(page => {
+    //     views.push(supervisionView(page, name, charts || views[0]));
+    // });
+    // order of the pages in the editor: Accueil, its sub-pages, Courbes, Configuration, Historiques, Alarmes
+    const order = ['v_site_accueil'].concat(SUPERVISION_PAGES.map(page => page.id),
+        ['v_site_courbes', 'v_site_configuration', 'v_site_historique', ALARMS_VIEW]);
     views.sort((a, b) => rank(order, a.id) - rank(order, b.id));
 
     const navigation = project.hmi.layout.navigation;
+    // custom-SCADA: Accueil owns the supervision sub-pages, shown as tabs in exploitation
+    const accueilItem = menuItem('n_accueil', 'Accueil', 'v_site_accueil', 'home');
+    accueilItem.subMode = 'menu';
+    accueilItem.children = [];
     // the page Alarmes of the site replaces the alarm page of FUXA ([alarms]) in the menu
     navigation.items = [
-        menuItem('n_accueil', 'Accueil', 'v_site_accueil', 'home'),
+        accueilItem,
         menuItem('n_courbes', 'Courbes', 'v_site_courbes', 'show_chart'),
         menuItem('n_configuration', 'Configuration', 'v_site_configuration', 'settings'),
         menuItem('n_historique', 'Historiques', 'v_site_historique', 'history'),
         alarmsMenuItem()
     ];
     project.hmi.layout.start = 'v_site_accueil';
+    return model === 'vide' ? blank(project) : project;
+}
+
+/**
+ * site "vide": the pages of the site pilote on a white background, the page Accueil without objects
+ * (to draw a new synoptic), no tag: the chart of Courbes without curves, the table of Historiques with the date only
+ */
+function blank(project) {
+    project.hmi.views.forEach(view => {
+        view.profile = Object.assign({}, view.profile, { bkcolor: '#ffffffff' });
+        if (view.id === 'v_site_accueil') {
+            view.items = {};
+            view.variables = {};
+            view.svgcontent = `<svg width="${view.profile.width || 1280}" height="${view.profile.height || 720}" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg">
+ <g>
+  <title>Layer 1</title>
+ </g>
+</svg>`;
+        }
+        Object.values(view.items || {}).forEach(item => {
+            const options = item.property && item.property.options;
+            if (options && Array.isArray(options.columns)) {
+                options.columns = options.columns.filter(column => !column.variableId);
+            }
+        });
+    });
+    Object.values(project.devices || {}).forEach(device => {
+        device.tags = {};
+    });
+    (project.charts || []).forEach(chart => {
+        chart.lines = [];
+    });
     return project;
 }
 
@@ -73,6 +114,13 @@ const CONFIGURATION_IFRAME = 'OXC_site_configuration';
 
 const ALARMS_VIEW = 'v_site_alarmes';
 const ALARMS_IFRAME = 'OXC_site_alarmes';
+
+/** custom-SCADA: sub-pages of Accueil, dedicated to building supervisions */
+const SUPERVISION_PAGES = [
+    { id: 'v_site_supervision_1', name: 'Sous Menu1', prefix: 'sup1' },
+    { id: 'v_site_supervision_2', name: 'Sous Menu2', prefix: 'sup2' },
+    { id: 'v_site_supervision_3', name: 'Sous Menu3', prefix: 'sup3' }
+];
 
 /**
  * page Configuration: its title and a frame (iframe object of FUXA) showing configuration.html of the site
@@ -163,6 +211,27 @@ function upgradeConfigurationView(view, name) {
     upgraded.name = view.name;
     upgraded.type = view.type;
     return upgraded;
+}
+
+/** custom-SCADA: empty SVG page, ready to draw a supervision, used as a sub-page of Accueil */
+function supervisionView(page, name, model) {
+    const width = (model.profile && model.profile.width) || 1280;
+    const height = (model.profile && model.profile.height) || 720;
+    const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml">
+  <g>
+   <title>Layer 1</title>
+   <text id="svg_${page.prefix}_title" x="40" y="55" font-family="Arial" font-size="28" font-weight="bold" fill="#0D47A1">${escapeXml(page.name)} - ${escapeXml(name)}</text>
+  </g>
+ </svg>`;
+    return {
+        id: page.id,
+        name: page.name,
+        type: model.type || 'svg',
+        profile: JSON.parse(JSON.stringify(model.profile || {})),
+        items: {},
+        variables: {},
+        svgcontent: svg
+    };
 }
 
 function menuItem(id, text, view, icon) {
