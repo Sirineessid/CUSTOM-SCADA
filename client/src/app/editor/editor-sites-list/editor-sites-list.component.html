@@ -57,8 +57,8 @@
                 <mat-icon *ngIf="getFile(site, page) as file" class="page-file" (click)="onOpenFile(file);$event.stopPropagation()"
                           matTooltip="{{'editor.sites-open-file' | translate: { file: file.file } }}">open_in_new</mat-icon>
                 <!-- custom-SCADA: direct button to add a sub-page under any first-level page -->
-                <mat-icon *ngIf="site.name === currentSite && page.depth !== 1 && page.inMenu" class="page-file page-add-sub"
-                          (click)="onAction('addSub', page);$event.stopPropagation()"
+                <mat-icon *ngIf="(site.name === currentSite ? (page.depth !== 1 && page.inMenu) : !page.parent)" class="page-file page-add-sub"
+                          (click)="onAddSubPage(site, page);$event.stopPropagation()"
                           matTooltip="{{'editor.sites-add-subpage' | translate}}">note_add</mat-icon>
                 <ng-container *ngIf="site.name === currentSite">
                     <mat-icon aria-label="More" [matMenuTriggerFor]="menupage" (click)="$event.stopPropagation()">more_vert</mat-icon>

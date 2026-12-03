@@ -41,6 +41,7 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
     private dragged: string = null;
 
     private static readonly openViewKey = 'custom-scada.sites.open-view';
+    private static readonly addSubKey = 'custom-scada.sites.add-sub';
     private static readonly siteNameRegex = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
     /** page Configuration of a new site: its file is configuration.html (with all the properties of the site) */
     private static readonly configurationViewId = 'v_site_configuration';
@@ -78,6 +79,13 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
                 sessionStorage.removeItem(EditorSitesListComponent.openViewKey);
                 if (this.views.some(view => view.id === viewId)) {
                     setTimeout(() => this.selectPage.emit(viewId));
+                }
+            }
+            const addSubViewId = sessionStorage.getItem(EditorSitesListComponent.addSubKey);
+            if (addSubViewId) {
+                sessionStorage.removeItem(EditorSitesListComponent.addSubKey);
+                if (this.views.some(view => view.id === addSubViewId)) {
+                    setTimeout(() => this.pageAction.emit({ action: 'addSub', viewId: addSubViewId }));
                 }
             }
         }
@@ -207,6 +215,20 @@ export class EditorSitesListComponent implements OnInit, OnChanges {
     onOpenCurrentSupervision() {
         const site = this.sites.find(s => s.name === this.currentSite);
         window.open(site ? site.url : '/home', '_blank');
+    }
+
+    /** add a sub-page under a category: on the current site, or open that site's editor */
+    onAddSubPage(site: SiteInfo, page: SitePage) {
+        if (site.name === this.currentSite) {
+            this.onAction('addSub', page);
+            return;
+        }
+        if (!site.running) {
+            this.toastr.warning(this.translateService.instant('editor.sites-not-running', { name: site.name }));
+            return;
+        }
+        sessionStorage.setItem(EditorSitesListComponent.addSubKey, page.id);
+        window.location.href = site.editorUrl;
     }
 
     /** generated page of the site: diagnostic.html, versions.html... */
