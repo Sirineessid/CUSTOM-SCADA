@@ -17,6 +17,8 @@ Pour un site déjà créé avant cette modification :
 
 ```bash
 node tools/sync-site-resources.js --site <nom>
+# synchroniser tous les sites existants :
+node tools/sync-site-resources.js --all
 # aperçu sans écrire :
 node tools/sync-site-resources.js --site <nom> --dry-run
 ```
@@ -40,3 +42,7 @@ Deux cas :
    - ou plages **Remplir / Contour** de l'onglet **Propriété** pour une couleur selon un tag.
 
 Les traductions manquantes du panneau d'apparence SVG en français ont été ajoutées ; le client compilé (`client/dist`) a été mis à jour sans reconstruction complète.
+
+## 3. Groupe d'images « biliothéque »
+
+Les 52 images PNG de `C:\Users\hamdi\Desktop\Travail Omnitech\biblio\biblio` ont été copiées dans `server/_images/biliothéque/` (sous-groupes : `Baches`, `Cadres`, `Fleches`, `Forages`, `Instruments`, `Logos`, `Pompes`, `Reservoirs`, `Tuyaux`) puis synchronisées dans le site `test`. Le groupe apparaît dans **Ressources → Images** du projet principal et des sites, et sera présent dans les sites créés avec **New Site**.

@@ -27,7 +27,8 @@ const SITE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 const SITE_URL = /^\/site\/([^/?#]+)(\/.*)?$/;
 const SITE_FILE = 'site.json';
 /** files of a site written by its instance (files.js): /site/<name>/fichiers/accueil.html, site-api.js */
-const FILE_URL = /^\/fichiers\/([a-z0-9-]+\.(?:html|js))(\?.*)?$/;
+// files of the folder of a site: page.html, pages/<page>/<file>.html (only the files listed by the site in pages.json are sent)
+const FILE_URL = /^\/fichiers\/((?:pages\/[a-z0-9-]+\/)?[a-z0-9-]+\.(?:html|js))(\?.*)?$/;
 const PAGES_FILE = 'pages.json';
 const SITES_API = /^\/api\/sites(?:\/([^/?#]+)(?:\/(stop|start|rename|export))?)?\/?(?:\?.*)?$/;
 /** folder of the deleted sites (its name is not a valid site name, so it is not loaded) */
@@ -176,7 +177,7 @@ function apiSites(req, res, name, action) {
         } else if (req.method === 'POST' && req.query && req.query.import !== undefined) {
             importSite(req, String(req.query.import)).then(site => res.json(siteInfo(site))).catch(fail);
         } else if (req.method === 'POST') {
-            readBody(req).then(body => createSite(body && body.name)).then(site => {
+            readBody(req).then(body => createSite(body && body.name, body && body.modele)).then(site => {
                 res.json(siteInfo(site));
             }).catch(err => {
                 res.status(err.status || 500).json({ error: err.code || 'sites_error', message: err.message || err.toString() });
@@ -236,48 +237,36 @@ function sendSiteFile(site, file, res) {
 function getPages(site) {
     return requestSite(site, 'GET', '/api/project').then(project => {
         const views = (project && project.hmi && project.hmi.views) || [];
-        // in the order of the menu of the site, then the pages that are not in the menu
+        // custom-SCADA: sub-pages follow their parent in the list and keep their parent id
         const items = (project.hmi.layout && project.hmi.layout.navigation && project.hmi.layout.navigation.items) || [];
-        const menu = items.map(item => item.view);
+        const menu = [];
+        const parentOf = {};
+        items.forEach(item => {
+            if (item.view) menu.push(item.view);
+            (item.children || []).forEach(child => {
+                if (child.view) {
+                    menu.push(child.view);
+                    parentOf[child.view] = item.view;
+                }
+            });
+        });
         const rank = id => menu.indexOf(id) < 0 ? menu.length : menu.indexOf(id);
         return views.map((view, index) => ({ id: view.id, name: view.name, index }))
             .sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index)
-            .map(page => ({ id: page.id, name: page.name }));
+            .map(page => ({ id: page.id, name: page.name, parent: parentOf[page.id] || null }));
     });
 }
 
-/**
- * custom-SCADA: a new site starts with a copy of the main project's object library
- * (images and SVG widgets uploaded by the user under Resources). Without this, the
- * Resources panel of a site is empty because the site instance uses its own userDir.
- */
-function copySiteResources(dir) {
-    ['_images', '_widgets'].forEach(folder => {
-        const source = path.resolve(settings.appDir, folder);
-        const target = path.join(dir, folder);
-        if (!fs.existsSync(source)) {
-            return;
-        }
-        try {
-            fs.cpSync(source, target, { recursive: true, force: false });
-            logger.info(`sites: library '${folder}' copied into new site`);
-        } catch (err) {
-            logger.warn(`sites: unable to copy library '${folder}': ${err.message}`);
-        }
-    });
-}
-
-async function createSite(name) {
+async function createSite(name, modele) {
     name = validateNewName(name);
     const dir = path.join(sitesDir, name);
     fs.mkdirSync(dir, { recursive: true });
-    copySiteResources(dir);
     const site = { name, port: await freePort(), created: new Date().toISOString() };
     fs.writeFileSync(path.join(dir, SITE_FILE), JSON.stringify({ name: site.name, port: site.port, created: site.created }, null, 2));
     sites[name] = site;
     start(site);
     await waitRunning(site);
-    await requestSite(site, 'POST', '/api/project', siteTemplate.create(name, settings.appDir));
+    await requestSite(site, 'POST', '/api/project', siteTemplate.create(name, settings.appDir, modele));
     logger.info(`sites: '${name}' created on port ${site.port}`);
     return site;
 }
@@ -618,7 +607,10 @@ function start(site) {
             SCADA_AUTH_SECRET: accounts.siteSecret(),
             FUXA_SITE: site.name,
             // the plugins (S7, OPC UA...) installed in the main FUXA are used by all the sites
-            FUXA_PACKAGE_DIR: settings.packageDir
+            FUXA_PACKAGE_DIR: settings.packageDir,
+            // one library of images and widgets for all the sites
+            FUXA_IMAGES_DIR: settings.imagesFileDir,
+            FUXA_WIDGETS_DIR: settings.widgetsFileDir
         }),
         stdio: ['ignore', log, log],
         windowsHide: true
@@ -778,10 +770,23 @@ async function freePort() {
 }
 
 function isPortFree(port) {
-    return new Promise(resolve => {
-        const tester = net.createServer().once('error', () => resolve(false)).once('listening', () => tester.close(() => resolve(true)));
-        tester.listen(port, '0.0.0.0');
+    // custom-SCADA: check the loopback addresses too (site runtimes bind 127.0.0.1),
+    // a port taken only on 127.0.0.1 must not be selected for a new site.
+    const hosts = ['0.0.0.0', '127.0.0.1', '::1'];
+    const check = host => new Promise(resolve => {
+        const tester = net.createServer();
+        tester.once('error', () => resolve(false));
+        tester.once('listening', () => tester.close(() => resolve(true)));
+        tester.listen(port, host);
     });
+    return (async () => {
+        for (const host of hosts) {
+            if (!(await check(host))) {
+                return false;
+            }
+        }
+        return true;
+    })();
 }
 
 function readBody(req) {
